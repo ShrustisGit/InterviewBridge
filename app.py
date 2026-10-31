@@ -27,6 +27,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 
 
+
 # ============================================================
 # ENVIRONMENT CONFIG
 # ============================================================
@@ -35,13 +36,25 @@ load_dotenv()
 
 app = Flask(__name__)
 
+# Register Resume Blueprint exactly once
+
+app.secret_key = os.getenv("SECRET_KEY")
+
+if not app.secret_key:
+    raise RuntimeError("SECRET_KEY is missing from .env")
+from resume_review import resume_review
+app.register_blueprint(resume_review)
+
 app.secret_key = os.getenv("SECRET_KEY")
 
 if not app.secret_key:
     raise RuntimeError(
         "SECRET_KEY is missing. Add a strong SECRET_KEY to your .env file."
     )
-
+app.secret_key = os.getenv(
+    "SECRET_KEY",
+    "change-this-to-a-long-random-secret"
+)
 
 # ============================================================
 # DATABASE CONFIG
