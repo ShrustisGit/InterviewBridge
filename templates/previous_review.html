@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Previous Resume Reviews | InterviewBridge</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='previous_reviews.css') }}">
+
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+
+<body>
+
+<div class="history-container">
+
+    <!-- HEADER -->
+    <header class="history-header">
+
+        <div>
+            <span class="eyebrow">STUDENT PORTAL</span>
+            <h1>Previous Resume Reviews</h1>
+            <p>View your previously analyzed resumes and feedback.</p>
+        </div>
+
+        <div class="header-actions">
+
+            <a href="{{ url_for('home') }}" class="back-btn">
+                <i class="fas fa-arrow-left"></i> Dashboard
+            </a>
+
+            <a href="{{ url_for('resume_review.review') }}"
+               class="new-review-btn">
+                + New Review
+            </a>
+
+        </div>
+
+    </header>
+
+
+    <!-- FLASH MESSAGES -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+
+        {% if messages %}
+
+            {% for category, message in messages %}
+
+                <div class="alert {{ category }}">
+                    {{ message }}
+                </div>
+
+            {% endfor %}
+
+        {% endif %}
+
+    {% endwith %}
+
+
+    <!-- REVIEW HISTORY -->
+    {% if reviews %}
+
+        <div class="review-grid">
+
+            {% for review in reviews %}
+
+                {% set result = review.result_json if review.result_json else {} %}
+
+                <section class="review-card">
+
+                    <!-- CARD HEADER -->
+                    <div class="review-card-header">
+
+                        <div class="file-info">
+
+                            <i class="fas fa-file-pdf"></i>
+
+                            <div>
+
+                                <h3>
+                                    {{ review.original_filename }}
+                                </h3>
+
+                                <small>
+                                    {% if review.created_at %}
+                                        {{ review.created_at.strftime('%d %b %Y, %I:%M %p') }}
+                                    {% endif %}
+                                </small>
+
+                            </div>
+
+                        </div>
+
+                        <span class="score">
+                            {{ review.ats_score }}%
+                        </span>
+
+                    </div>
+
+
+                    <!-- ATS PROGRESS -->
+                    <div class="score-bar">
+
+                        <progress
+                            class="score-progress"
+                            value="{{ review.ats_score|default(0)|int }}"
+                            max="100">
+                        </progress>
+
+                    </div>
+
+
+                    <!-- JOB DESCRIPTION -->
+                    <div class="job-description">
+
+                        <strong>Job Description</strong>
+
+                        <p class="description-text"
+                           id="description-{{ review.id }}">{{ review.job_description or 'Not available' }}</p>
+
+                        <button
+                            type="button"
+                            class="read-more-btn"
+                            onclick="toggleDescription('{{ review.id }}', this)">
+                            Read More
+                        </button>
+
+                    </div>
+
+
+                    <!-- REVIEW DETAILS -->
+                    <div class="review-details">
+
+                        <!-- MATCHED SKILLS -->
+                        <div>
+
+                            <strong>Matched Skills</strong>
+
+                            <p>
+                                {{ result.get('matched_skills', [])|join(', ') or 'Not available' }}
+                            </p>
+
+                        </div>
+
+
+                        <!-- MISSING SKILLS -->
+                        <div>
+
+                            <strong>Missing Skills</strong>
+
+                            <p>
+                                {{ result.get('missing_skills', [])|join(', ') or 'Not available' }}
+                            </p>
+
+                        </div>
+
+
+                        <!-- FEEDBACK -->
+                        <div>
+
+                            <strong>Resume Feedback</strong>
+
+                            {% if result.get('feedback') %}
+
+                                <ul>
+
+                                    {% for item in result.get('feedback', []) %}
+
+                                        <li>{{ item }}</li>
+
+                                    {% endfor %}
+
+                                </ul>
+
+                            {% else %}
+
+                                <p>Not available</p>
+
+                            {% endif %}
+
+                        </div>
+
+
+                        <!-- SUGGESTIONS -->
+                        <div>
+
+                            <strong>Suggestions</strong>
+
+                            {% if result.get('suggestions') %}
+
+                                <ul>
+
+                                    {% for suggestion in result.get('suggestions', []) %}
+
+                                        <li>{{ suggestion }}</li>
+
+                                    {% endfor %}
+
+                                </ul>
+
+                            {% else %}
+
+                                <p>Not available</p>
+
+                            {% endif %}
+
+                        </div>
+
+                    </div>
+
+
+                    <!-- ACTION BUTTONS -->
+                    <div class="review-actions">
+
+                        <a href="{{ url_for('resume_review.view_resume', review_id=review.id) }}"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="view-btn">
+
+                            <i class="fas fa-eye"></i>
+                            View Resume
+
+                        </a>
+
+
+                        <form method="POST"
+                              action="{{ url_for('resume_review.delete_review', review_id=review.id) }}"
+                              onsubmit="return confirm('Delete this review permanently?');">
+
+                            <button type="submit" class="delete-btn">
+
+                                <i class="fas fa-trash"></i>
+                                Delete
+
+                            </button>
+
+                        </form>
+
+                    </div>
+
+                </section>
+
+            {% endfor %}
+
+        </div>
+
+
+    {% else %}
+
+        <!-- EMPTY HISTORY -->
+        <div class="empty-history">
+
+            <i class="fas fa-folder-open"></i>
+
+            <h2>No Previous Reviews</h2>
+
+            <p>Your resume review history will appear here.</p>
+
+            <a href="{{ url_for('resume_review.review') }}"
+               class="new-review-btn">
+
+                Upload Resume
+
+            </a>
+
+        </div>
+
+    {% endif %}
+
+
+    <!-- FOOTER -->
+    <footer class="page-footer">
+
+        <p>© 2026 InterviewBridge</p>
+
+    </footer>
+
+</div>
+
+
+<!-- READ MORE / READ LESS -->
+<script>
+
+function toggleDescription(id, button) {
+
+    const description = document.getElementById("description-" + id);
+
+    description.classList.toggle("expanded");
+
+    if (description.classList.contains("expanded")) {
+
+        button.textContent = "Read Less";
+
+    } else {
+
+        button.textContent = "Read More";
+
+    }
+
+}
+
+
+// Hide Read More when description has 5 or fewer lines
+document.addEventListener("DOMContentLoaded", function() {
+
+    document.querySelectorAll(".description-text").forEach(function(description) {
+
+        const button = description.nextElementSibling;
+
+        if (description.scrollHeight <= description.clientHeight + 1) {
+
+            button.style.display = "none";
+
+        }
+
+    });
+
+});
+
+</script>
+
+</body>
+</html>

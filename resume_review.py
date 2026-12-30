@@ -582,49 +582,16 @@ def analyze_resume(resume_text, job_description):
 
 
 # ==================================================
-# GET LATEST REVIEW FROM MYSQL
-# ==================================================
-
-def get_latest_review(student_id):
-
-    db = get_db_connection()
-    cursor = db.cursor(dictionary=True)
-
-    try:
-
-        cursor.execute("""
-            SELECT *
-            FROM resume_reviews
-            WHERE student_id = %s
-            ORDER BY created_at DESC, id DESC
-            LIMIT 1
-        """, (student_id,))
-
-        row = cursor.fetchone()
-
-        if not row:
-            return None
-
-        result = json.loads(row["result_json"]) \
-            if row.get("result_json") else {}
-
-        result["filename"] = row["original_filename"]
-        result["stored_filename"] = row["stored_filename"]
-        result["job_description"] = row.get("job_description") or ""
-
-        return result
-
-    finally:
-        cursor.close()
-        db.close()
-
-
-# ==================================================
 # SAVE REVIEW IN MYSQL
 # ==================================================
 
-def save_review(student_id, filename, stored_filename,
-                job_description, result):
+def save_review(
+    student_id,
+    filename,
+    stored_filename,
+    job_description,
+    result
+):
 
     db = get_db_connection()
     cursor = db.cursor()
@@ -667,16 +634,98 @@ def save_review(student_id, filename, stored_filename,
         db.commit()
 
     except Exception:
+
         db.rollback()
         raise
 
     finally:
+
         cursor.close()
         db.close()
 
 
 # ==================================================
-# MAIN REVIEW PAGE
+# GET ALL REVIEWS FROM MYSQL
+# ==================================================
+
+def get_all_reviews(student_id):
+
+    db = get_db_connection()
+    cursor = db.cursor(dictionary=True)
+
+    try:
+
+        cursor.execute("""
+            SELECT *
+            FROM resume_reviews
+            WHERE student_id = %s
+            ORDER BY created_at DESC, id DESC
+        """, (student_id,))
+
+        rows = cursor.fetchall()
+
+        reviews = []
+
+        for row in rows:
+
+            try:
+                result = json.loads(
+                    row["result_json"]
+                ) if row.get("result_json") else {}
+
+            except (json.JSONDecodeError, TypeError):
+                result = {}
+
+            # Keep database fields available to the HTML template.
+            row["result_json"] = result
+
+            # Also expose analysis values directly.
+            row.update(result)
+
+            row["id"] = row["id"]
+            row["original_filename"] = row["original_filename"]
+            row["stored_filename"] = row["stored_filename"]
+            row["ats_score"] = row.get("ats_score") or 0
+
+            row["job_description"] = (
+                row.get("job_description") or ""
+            )
+
+            # Fallback values if JSON is missing.
+            row["matched_skills"] = result.get(
+                "matched_skills",
+                []
+            )
+
+            row["missing_skills"] = result.get(
+                "missing_skills",
+                []
+            )
+
+            row["feedback"] = result.get(
+                "feedback",
+                []
+            )
+
+            row["suggestions"] = result.get(
+                "suggestions",
+                []
+            )
+
+            row["overall_score"] = row["ats_score"]
+
+            reviews.append(row)
+
+        return reviews
+
+    finally:
+
+        cursor.close()
+        db.close()
+
+
+# ==================================================
+# MAIN RESUME REVIEW PAGE
 # ==================================================
 
 @resume_review.route("/", methods=["GET", "POST"])
@@ -685,7 +734,7 @@ def review():
     student_id = session.get("student_id")
 
     if not student_id:
-        abort(401, description="Please log in as a student to use Resume Review.")
+        abort(401)
 
     if request.method == "POST":
 
@@ -696,34 +745,56 @@ def review():
         ).strip()
 
         if not uploaded_file or not uploaded_file.filename:
-            flash("Please upload your resume.", "error")
-            return redirect(url_for("resume_review.review"))
 
-        if not job_description:
-            flash("Please enter a job description.", "error")
-            return redirect(url_for("resume_review.review"))
+            flash("Please upload your resume.", "error")
+
+            return redirect(
+                url_for("resume_review.review")
+            )
+
+        if len(job_description) < 30:
+
+            flash("Please enter a valid job description.", "error")
+
+            return redirect(
+                url_for("resume_review.review")
+            )
 
         if not allowed_file(uploaded_file.filename):
+
             flash("Only PDF and DOCX files are allowed.", "error")
-            return redirect(url_for("resume_review.review"))
+
+            return redirect(
+                url_for("resume_review.review")
+            )
 
         uploaded_file.seek(0, os.SEEK_END)
         file_size = uploaded_file.tell()
         uploaded_file.seek(0)
 
         if file_size > MAX_FILE_SIZE:
+
             flash("Resume must be smaller than 5 MB.", "error")
-            return redirect(url_for("resume_review.review"))
+
+            return redirect(
+                url_for("resume_review.review")
+            )
 
         original_filename = secure_filename(
             uploaded_file.filename
         )
 
         if not original_filename:
-            flash("Invalid filename.", "error")
-            return redirect(url_for("resume_review.review"))
 
-        extension = os.path.splitext(original_filename)[1].lower()
+            flash("Invalid filename.", "error")
+
+            return redirect(
+                url_for("resume_review.review")
+            )
+
+        extension = os.path.splitext(
+            original_filename
+        )[1].lower()
 
         stored_filename = uuid.uuid4().hex + extension
 
@@ -739,8 +810,9 @@ def review():
             resume_text = extract_text(resume_path)
 
             if not resume_text.strip():
+
                 raise ValueError(
-                    "No readable text found in the resume. "
+                    "No readable text found in resume. "
                     "Scanned PDFs need OCR."
                 )
 
@@ -748,9 +820,6 @@ def review():
                 resume_text,
                 job_description
             )
-
-            result["filename"] = original_filename
-            result["stored_filename"] = stored_filename
 
             save_review(
                 student_id,
@@ -760,48 +829,58 @@ def review():
                 result
             )
 
-            flash("Resume analyzed and saved successfully!", "success")
+            flash(
+                "Resume analyzed and saved successfully!",
+                "success"
+            )
 
         except Exception as error:
 
             if os.path.exists(resume_path):
                 os.remove(resume_path)
 
-            print("RESUME REVIEW ERROR:", str(error))
+            print(
+                "RESUME REVIEW ERROR:",
+                str(error)
+            )
 
             flash(
-                "Could not analyze resume. " + str(error),
+                "Could not analyze resume. Please try again.",
                 "error"
             )
 
-        return redirect(url_for("resume_review.review"))
+        return redirect(
+            url_for("resume_review.review")
+        )
 
     try:
 
-        result = get_latest_review(student_id)
+        reviews = get_all_reviews(student_id)
 
     except Exception as error:
 
         print("DATABASE ERROR:", str(error))
-        result = None
+
+        reviews = []
 
         flash(
-            "Could not load your saved resume review.",
+            "Could not load your previous reviews.",
             "error"
         )
 
     return render_template(
         "resume_review.html",
-        result=result
+        reviews=reviews,
+        result=reviews[0] if reviews else None
     )
 
 
 # ==================================================
-# VIEW RESUME IN CHROME
+# VIEW INDIVIDUAL RESUME
 # ==================================================
 
-@resume_review.route("/view-resume")
-def view_resume():
+@resume_review.route("/view-resume/<int:review_id>")
+def view_resume(review_id):
 
     student_id = session.get("student_id")
 
@@ -816,22 +895,22 @@ def view_resume():
         cursor.execute("""
             SELECT stored_filename, original_filename
             FROM resume_reviews
-            WHERE student_id = %s
-            ORDER BY created_at DESC, id DESC
-            LIMIT 1
-        """, (student_id,))
+            WHERE id = %s AND student_id = %s
+        """, (review_id, student_id))
 
         row = cursor.fetchone()
 
     finally:
+
         cursor.close()
         db.close()
 
     if not row:
-        flash("No saved resume found.", "error")
-        return redirect(url_for("resume_review.review"))
+        abort(404)
 
-    stored_filename = os.path.basename(row["stored_filename"])
+    stored_filename = os.path.basename(
+        row["stored_filename"]
+    )
 
     resume_path = os.path.join(
         UPLOAD_FOLDER,
@@ -839,17 +918,19 @@ def view_resume():
     )
 
     if not os.path.isfile(resume_path):
-        flash("Resume file not found. Please upload it again.", "error")
-        return redirect(url_for("resume_review.review"))
+        abort(404)
 
-    extension = os.path.splitext(resume_path)[1].lower()
+    extension = os.path.splitext(
+        resume_path
+    )[1].lower()
 
     if extension == ".pdf":
 
         return send_file(
             resume_path,
             mimetype="application/pdf",
-            as_attachment=False
+            as_attachment=False,
+            download_name=row["original_filename"]
         )
 
     return send_file(
@@ -860,11 +941,14 @@ def view_resume():
 
 
 # ==================================================
-# CLEAR LATEST REVIEW
+# DELETE ONE REVIEW
 # ==================================================
 
-@resume_review.route("/clear", methods=["POST"])
-def clear_review():
+@resume_review.route(
+    "/delete/<int:review_id>",
+    methods=["POST"]
+)
+def delete_review(review_id):
 
     student_id = session.get("student_id")
 
@@ -874,51 +958,179 @@ def clear_review():
     db = get_db_connection()
     cursor = db.cursor(dictionary=True)
 
+    stored_filename = None
+    deleted = False
+
     try:
 
         cursor.execute("""
-            SELECT id, stored_filename
+            SELECT stored_filename
             FROM resume_reviews
-            WHERE student_id = %s
-            ORDER BY created_at DESC, id DESC
-            LIMIT 1
-        """, (student_id,))
+            WHERE id = %s AND student_id = %s
+        """, (review_id, student_id))
 
         row = cursor.fetchone()
 
-        if row:
+        if not row:
 
-            cursor.execute("""
-                DELETE FROM resume_reviews
-                WHERE id = %s AND student_id = %s
-            """, (row["id"], student_id))
+            flash("Review not found.", "error")
 
-            db.commit()
+        else:
 
             stored_filename = os.path.basename(
                 row["stored_filename"]
             )
 
-            resume_path = os.path.join(
-                UPLOAD_FOLDER,
-                stored_filename
+            cursor.execute("""
+                DELETE FROM resume_reviews
+                WHERE id = %s AND student_id = %s
+            """, (review_id, student_id))
+
+            db.commit()
+            deleted = True
+
+            flash(
+                "Resume review deleted successfully.",
+                "success"
             )
-
-            if os.path.isfile(resume_path):
-                os.remove(resume_path)
-
-        flash("Latest resume review cleared.", "success")
 
     except Exception as error:
 
         db.rollback()
 
-        print("CLEAR REVIEW ERROR:", str(error))
+        print("DELETE REVIEW ERROR:", str(error))
 
-        flash("Could not clear resume review.", "error")
+        flash(
+            "Could not delete review.",
+            "error"
+        )
 
     finally:
+
         cursor.close()
         db.close()
 
-    return redirect(url_for("resume_review.review"))
+    # Delete file only after successful database deletion.
+    if deleted and stored_filename:
+
+        resume_path = os.path.join(
+            UPLOAD_FOLDER,
+            stored_filename
+        )
+
+        try:
+
+            if os.path.isfile(resume_path):
+                os.remove(resume_path)
+
+        except OSError as error:
+
+            print("FILE DELETE ERROR:", str(error))
+
+    return redirect(
+        url_for("resume_review.review_history")
+    )
+
+@resume_review.route("/history")
+def review_history():
+
+    if "student_id" not in session:
+        flash("Please login first.", "error")
+        return redirect(url_for("login"))
+
+    reviews = get_all_reviews(session["student_id"])
+
+    return render_template(
+        "previous_review.html",
+        reviews=reviews
+    )
+
+# ==================================================
+# CLEAR ALL REVIEWS
+# ==================================================
+
+@resume_review.route(
+    "/clear",
+    methods=["POST"]
+)
+def clear_review():
+
+    student_id = session.get("student_id")
+
+    if not student_id:
+        abort(401)
+
+    db = None
+    cursor = None
+
+    try:
+
+        db = get_db_connection()
+        cursor = db.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT stored_filename
+            FROM resume_reviews
+            WHERE student_id = %s
+        """, (student_id,))
+
+        reviews = cursor.fetchall()
+
+        cursor.execute("""
+            DELETE FROM resume_reviews
+            WHERE student_id = %s
+        """, (student_id,))
+
+        db.commit()
+
+        # Remove the associated uploaded files.
+        for review in reviews:
+
+            filename = review.get("stored_filename")
+
+            if filename:
+
+                filename = os.path.basename(filename)
+
+                file_path = os.path.join(
+                    UPLOAD_FOLDER,
+                    filename
+                )
+
+                if os.path.isfile(file_path):
+                    try:
+                        os.remove(file_path)
+
+                    except OSError as error:
+                        print("FILE DELETE ERROR:", str(error))
+
+        flash(
+            "All your resume reviews have been deleted.",
+            "success"
+        )
+
+    except Exception as error:
+
+        if db:
+            db.rollback()
+
+        print("CLEAR REVIEW ERROR:", str(error))
+
+        flash(
+            "Unable to clear resume reviews.",
+            "error"
+        )
+
+    finally:
+
+        if cursor:
+            cursor.close()
+
+        if db:
+            db.close()
+
+    return redirect(
+        url_for("resume_review.review")
+    )
+
+    

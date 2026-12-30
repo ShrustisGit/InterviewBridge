@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -15,8 +14,9 @@
 
 <div class="page-container">
 
-    <!-- Header -->
+    <!-- HEADER -->
     <header class="page-header">
+
         <div>
             <span class="eyebrow">STUDENT PORTAL</span>
             <h1>AI Resume Review</h1>
@@ -24,44 +24,60 @@
         </div>
 
         <a href="{{ url_for('home') }}" class="back-btn">
-            <span>←</span> Back to Dashboard
+            ← Back to Dashboard
         </a>
+
     </header>
 
-    <!-- Flash Messages -->
+
+    <!-- FLASH MESSAGES -->
     {% with messages = get_flashed_messages(with_categories=true) %}
+
         {% if messages %}
+
             {% for category, message in messages %}
+
                 <div class="alert {{ category }}">
                     {{ message }}
                 </div>
+
             {% endfor %}
+
         {% endif %}
+
     {% endwith %}
 
-    <!-- Upload Section -->
+
+    <!-- UPLOAD RESUME -->
     <section class="card upload-card">
 
         <div class="section-heading">
+
             <div class="heading-icon">📄</div>
+
             <div>
                 <h2>Upload Your Resume</h2>
+
                 <p>
                     Upload your resume and paste the job description
                     to analyze your compatibility with the job.
                 </p>
             </div>
+
         </div>
+
 
         <form method="POST"
               action="{{ url_for('resume_review.review') }}"
               enctype="multipart/form-data">
 
+            <!-- RESUME FILE -->
             <div class="form-group">
 
                 <label for="resume">Choose Your Resume</label>
 
                 <div class="file-upload-box">
+
                     <div class="upload-icon">☁</div>
 
                     <p class="upload-title">
@@ -85,10 +101,13 @@
                     <p id="file-name" class="selected-file">
                         No file selected
                     </p>
+
                 </div>
 
             </div>
 
+
+            <!-- JOB DESCRIPTION -->
             <div class="form-group">
 
                 <label for="job_description">
@@ -103,283 +122,426 @@
                     required>{% if result %}{{ result.get('job_description', '') }}{% endif %}</textarea>
 
                 <small class="field-help">
-                    Include the job responsibilities, required skills
+                    Include job responsibilities, required skills
                     and qualifications for better analysis.
                 </small>
 
             </div>
 
+
             <button type="submit" class="primary-btn">
-                Analyze My Resume
-                <span>→</span>
+                Analyze My Resume →
             </button>
 
         </form>
+
     </section>
 
 
-    {% if result %}
+    <!-- LATEST REVIEW -->
+    <section class="history-section">
 
-        {% set overall = result.get('overall_score', 0)|default(0, true)|float %}
+        <div class="section-title">
 
-        {% set overall = [[overall, 0]|max, 100]|min %}
+            <span class="eyebrow">YOUR PERFORMANCE</span>
 
-        {% set metrics = [
-            ("Skills Match", result.get('skill_match', 0), 30),
-            ("Experience Match", result.get('experience_match', 0), 20),
-            ("Education Match", result.get('education_match', 0), 15),
-            ("Job Description Similarity", result.get('similarity_score', 0), 15),
-            ("Project Evidence", result.get('project_score', 0), 10),
-            ("Resume Formatting", result.get('formatting_score', 0), 10)
-        ] %}
+            <h2>Latest Resume Review</h2>
 
-        <!-- Results -->
-        <section class="card result-card">
+            <p>
+                Your most recently analyzed resume and feedback.
+            </p>
 
-            <div class="result-heading">
-                <div>
-                    <span class="eyebrow">ANALYSIS REPORT</span>
-                    <h2>Your Resume Analysis</h2>
-                    <p>Your latest successful resume review.</p>
-                </div>
+        </div>
 
-                <form method="POST"
-                      action="{{ url_for('resume_review.clear_review') }}"
-                      onsubmit="return confirm('Are you sure you want to clear your latest review?');">
 
-                    <button type="submit" class="clear-btn">
-                        Clear Review
-                    </button>
+        {% if result %}
 
-                </form>
-            </div>
+            {% set overall = result.get('overall_score', result.get('ats_score', 0))|default(0, true)|float %}
+            {% set overall = [[overall, 0]|max, 100]|min %}
 
-            <!-- Uploaded Resume -->
-            <div class="file-information">
 
-                <div class="document-icon">PDF</div>
+            <!-- RESULT CARD -->
+            <section class="card result-card">
 
-                <div class="file-details">
-                    <strong>Uploaded Resume</strong>
 
-                    <a href="{{ url_for('resume_review.view_resume') }}"
-                       target="_blank"
-                       class="file-link">
-                        {{ result.get('filename', 'View Resume') }}
-                    </a>
-                </div>
+                <!-- REVIEW HEADER -->
+                <div class="result-heading">
 
-                <span class="file-status">Uploaded</span>
+                    <div>
 
-            </div>
+                        <span class="eyebrow">LATEST REVIEW</span>
 
-            <!-- ATS Score -->
-            <div class="score-section">
+                        <h2>Resume Analysis</h2>
 
-                <div class="score-circle"
-                     style="--score: {{ overall }};">
+                        <p>
+                            Review #{{ result.get('id') }}
+                        </p>
 
-                    <div class="score-content">
-                        <strong>{{ overall|round|int }}%</strong>
-                        <span>ATS Score</span>
                     </div>
 
                 </div>
 
-                <div class="score-description">
-                    <h3>ATS Compatibility Score</h3>
+
+                <!-- FILE INFORMATION -->
+                <div class="file-information">
+
+                    <div class="document-icon">
+                        PDF
+                    </div>
+
+                    <div class="file-details">
+
+                        <strong>Uploaded Resume</strong>
+
+                        <a href="{{ url_for('resume_review.view_resume', review_id=result.id) }}"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="file-link">
+
+                            {{ result.get('original_filename', 'View Resume') }}
+
+                        </a>
+
+                    </div>
+
+                    <span class="file-status">
+                        Uploaded
+                    </span>
+
+                </div>
+
+
+                <!-- JOB DESCRIPTION -->
+                <div class="job-description-display">
+
+                    <h3>Job Description</h3>
 
                     <p>
-                        Estimated compatibility based on your resume
-                        and the job description.
+                        {{ result.get('job_description', 'Not available') }}
                     </p>
+
                 </div>
 
-            </div>
 
-            <!-- Score Breakdown -->
-            <div class="metrics-section">
+                <!-- ATS SCORE -->
+                <div class="score-section">
 
-                <div class="section-title">
-                    <h3>Detailed Score Breakdown</h3>
-                    <p>Performance across six evaluation categories.</p>
-                </div>
+                    <div class="score-circle"
+                         style="--score: {{ overall }};">
 
-                <div class="metrics-grid">
+                        <div class="score-content">
 
-                    {% for label, value, weight in metrics %}
+                            <strong>
+                                {{ overall|round|int }}%
+                            </strong>
 
-                        {% set score = value|default(0, true)|float %}
-                        {% set score = [[score, 0]|max, 100]|min %}
-
-                        <div class="metric-item">
-
-                            <div class="metric-heading">
-                                <span>{{ label }}</span>
-                                <strong>{{ score|round|int }}%</strong>
-                            </div>
-
-                            <div class="progress-bar">
-    <div class="progress-fill"
-         style="--progress: {{ score|round(2) }}%;">
-    </div>
-</div>
-
-                            <small>Weight: {{ weight }}%</small>
+                            <span>ATS Score</span>
 
                         </div>
 
-                    {% endfor %}
+                    </div>
+
+
+                    <div class="score-description">
+
+                        <h3>ATS Compatibility Score</h3>
+
+                        <p>
+                            Estimated compatibility based on your
+                            resume and the job description.
+                        </p>
+
+                    </div>
 
                 </div>
-            </div>
-
-        </section>
 
 
-        <!-- Matched Skills -->
-        <section class="card">
+                <!-- SCORE BREAKDOWN -->
+                <div class="metrics-section">
 
-            <div class="section-title">
-                <h2>Matched Skills</h2>
-                <p>Skills found in both your resume and the job description.</p>
-            </div>
+                    <div class="section-title">
 
-            <div class="skills-container">
+                        <h3>Detailed Score Breakdown</h3>
 
-                {% for skill in result.get('matched_skills', []) %}
-                    <span class="skill matched-skill">
-                        ✓ {{ skill }}
-                    </span>
-                {% else %}
-                    <p class="empty-message">
-                        No matching skills identified.
-                    </p>
-                {% endfor %}
+                        <p>
+                            Performance across six evaluation categories.
+                        </p>
 
-            </div>
-
-        </section>
+                    </div>
 
 
-        <!-- Missing Skills -->
-        <section class="card">
+                    <div class="metrics-grid">
 
-            <div class="section-title">
-                <h2>Missing Skills</h2>
+                        {% set metrics = [
+                            ("Skills Match", result.get('skill_match', 0), 30),
+                            ("Experience Match", result.get('experience_match', 0), 20),
+                            ("Education Match", result.get('education_match', 0), 15),
+                            ("Job Description Similarity", result.get('similarity_score', 0), 15),
+                            ("Project Evidence", result.get('project_score', 0), 10),
+                            ("Resume Formatting", result.get('formatting_score', 0), 10)
+                        ] %}
+
+
+                        {% for label, value, weight in metrics %}
+
+                            {% set score = value|default(0, true)|float %}
+                            {% set score = [[score, 0]|max, 100]|min %}
+
+                            <div class="metric-item">
+
+                                <div class="metric-heading">
+
+                                    <span>{{ label }}</span>
+
+                                    <strong>
+                                        {{ score|round|int }}%
+                                    </strong>
+
+                                </div>
+
+
+                                <div class="progress-bar">
+
+                                    <div class="progress-fill"
+                                         style="--progress: {{ score }}%;">
+                                    </div>
+
+                                </div>
+
+                                <small>
+                                    Weight: {{ weight }}%
+                                </small>
+
+                            </div>
+
+                        {% endfor %}
+
+                    </div>
+
+                </div>
+
+
+                <!-- MATCHED SKILLS -->
+                <div class="skills-section">
+
+                    <div class="section-title">
+
+                        <h3>Matched Skills</h3>
+
+                        <p>
+                            Skills found in both your resume
+                            and the job description.
+                        </p>
+
+                    </div>
+
+
+                    <div class="skills-container">
+
+                        {% for skill in result.get('matched_skills', []) %}
+
+                            <span class="skill matched-skill">
+                                ✓ {{ skill }}
+                            </span>
+
+                        {% else %}
+
+                            <p class="empty-message">
+                                No matching skills identified.
+                            </p>
+
+                        {% endfor %}
+
+                    </div>
+
+                </div>
+
+
+                <!-- MISSING SKILLS -->
+                <div class="skills-section">
+
+                    <div class="section-title">
+
+                        <h3>Missing Skills</h3>
+
+                        <p>
+                            Skills required by the job description
+                            but not identified in your resume.
+                        </p>
+
+                    </div>
+
+
+                    <div class="skills-container">
+
+                        {% for skill in result.get('missing_skills', []) %}
+
+                            <span class="skill missing-skill">
+                                ✕ {{ skill }}
+                            </span>
+
+                        {% else %}
+
+                            <p class="empty-message">
+                                No missing skills identified.
+                            </p>
+
+                        {% endfor %}
+
+                    </div>
+
+                </div>
+
+
+                <!-- RESUME FEEDBACK -->
+                <div class="feedback-section">
+
+                    <div class="section-title">
+
+                        <h3>Resume Feedback</h3>
+
+                        <p>
+                            Observations from your resume analysis.
+                        </p>
+
+                    </div>
+
+
+                    {% if result.get('feedback') %}
+
+                        <ul class="feedback-list">
+
+                            {% for item in result.get('feedback', []) %}
+
+                                <li>{{ item }}</li>
+
+                            {% endfor %}
+
+                        </ul>
+
+                    {% else %}
+
+                        <p class="empty-message">
+                            No additional feedback available.
+                        </p>
+
+                    {% endif %}
+
+                </div>
+
+
+                <!-- IMPROVEMENT SUGGESTIONS -->
+                <div class="suggestion-section">
+
+                    <div class="section-title">
+
+                        <h3>Improvement Suggestions</h3>
+
+                        <p>
+                            Areas to improve before applying for this job.
+                        </p>
+
+                    </div>
+
+
+                    {% if result.get('suggestions') %}
+
+                        <ul class="suggestion-list">
+
+                            {% for suggestion in result.get('suggestions', []) %}
+
+                                <li>{{ suggestion }}</li>
+
+                            {% endfor %}
+
+                        </ul>
+
+                    {% else %}
+
+                        <p class="empty-message">
+                            No suggestions available.
+                        </p>
+
+                    {% endif %}
+
+                </div>
+
+
+            </section>
+
+
+        {% else %}
+
+
+            <!-- EMPTY STATE -->
+            <section class="card empty-state">
+
+                <div class="empty-icon">📑</div>
+
+                <h2>No Resume Review Yet</h2>
+
                 <p>
-                    Skills required by the job description but not identified
-                    in your resume.
+                    Upload your resume and paste a job description
+                    to get your first analysis.
                 </p>
-            </div>
 
-            <div class="skills-container">
-
-                {% for skill in result.get('missing_skills', []) %}
-                    <span class="skill missing-skill">
-                        ✕ {{ skill }}
-                    </span>
-                {% else %}
-                    <p class="empty-message">
-                        No missing skills identified.
-                    </p>
-                {% endfor %}
-
-            </div>
-
-        </section>
+            </section>
 
 
-        <!-- Feedback -->
-        <section class="card">
-
-            <div class="section-title">
-                <h2>Resume Feedback</h2>
-                <p>Observations from your resume analysis.</p>
-            </div>
-
-            {% if result.get('feedback') %}
-                <ul class="feedback-list">
-                    {% for item in result.get('feedback', []) %}
-                        <li>{{ item }}</li>
-                    {% endfor %}
-                </ul>
-            {% else %}
-                <p class="empty-message">No additional feedback available.</p>
-            {% endif %}
-
-        </section>
+        {% endif %}
 
 
-        <!-- Suggestions -->
-        <section class="card">
+        <!-- PREVIOUS REVIEWS LINK -->
+        <div class="previous-reviews-link">
 
-            <div class="section-title">
-                <h2>Improvement Suggestions</h2>
-                <p>Areas to improve before applying for this job.</p>
-            </div>
+            <a href="{{ url_for('resume_review.review_history') }}"
+               class="new-review-btn">
 
-            {% if result.get('suggestions') %}
-                <ul class="suggestion-list">
-                    {% for suggestion in result.get('suggestions', []) %}
-                        <li>{{ suggestion }}</li>
-                    {% endfor %}
-                </ul>
-            {% else %}
-                <p class="empty-message">No suggestions available.</p>
-            {% endif %}
+                <i class="fas fa-history"></i>
+                View Previous Reviews
 
-        </section>
+            </a>
 
-    {% else %}
+        </div>
 
-        <!-- Empty State -->
-        <section class="card empty-state">
-
-            <div class="empty-icon">📑</div>
-
-            <h2>No Resume Review Yet</h2>
-
-            <p>
-                Upload your resume and paste a job description
-                to get your personalized analysis.
-            </p>
-
-        </section>
-
-    {% endif %}
+    </section>
 
 
-    <!-- Footer -->
+    <!-- FOOTER -->
     <footer class="page-footer">
+
         <p>
-            Note: The ATS score is an estimated score generated using
-            automated analysis. It does not guarantee job selection.
+            Note: The ATS score is an estimated score generated
+            using automated analysis. It does not guarantee job selection.
         </p>
 
-        <p>© InterviewBridge</p>
+        <p>© 2026 InterviewBridge</p>
+
     </footer>
 
 </div>
 
 
+<!-- FILE NAME SCRIPT -->
 <script>
-    const resumeInput = document.getElementById("resume");
-    const fileName = document.getElementById("file-name");
 
-    if (resumeInput && fileName) {
+const resumeInput = document.getElementById("resume");
+const fileName = document.getElementById("file-name");
 
-        resumeInput.addEventListener("change", function () {
+if (resumeInput && fileName) {
 
-            if (this.files.length > 0) {
-                fileName.textContent = this.files[0].name;
-            } else {
-                fileName.textContent = "No file selected";
-            }
+    resumeInput.addEventListener("change", function () {
 
-        });
+        if (this.files.length > 0) {
+            fileName.textContent = this.files[0].name;
+        } else {
+            fileName.textContent = "No file selected";
+        }
 
-    }
+    });
+
+}
+
 </script>
 
 </body>

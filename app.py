@@ -36,14 +36,18 @@ load_dotenv()
 
 app = Flask(__name__)
 
-# Register Resume Blueprint exactly once
-
 app.secret_key = os.getenv("SECRET_KEY")
 
 if not app.secret_key:
-    raise RuntimeError("SECRET_KEY is missing from .env")
+    raise RuntimeError(
+        "SECRET_KEY is missing. Add it to your .env file."
+    )
+
+# Register Resume Review Blueprint exactly once
 from resume_review import resume_review
+
 app.register_blueprint(resume_review)
+
 
 app.secret_key = os.getenv("SECRET_KEY")
 
@@ -1284,6 +1288,10 @@ def profile():
 def file_too_large(error):
     flash("The uploaded request is too large.", "error")
     return redirect(url_for("signup"))
+
+
+
+
 
 
 # ============================================================
